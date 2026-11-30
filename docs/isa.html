@@ -37,6 +37,11 @@ td{padding:7px 4px;text-align:right;border-bottom:1px solid rgba(255,255,255,.05
 .p{color:var(--green)}.n{color:var(--red)}
 .wrap{overflow-x:auto}
 .warn{border:1px solid rgba(255,181,71,.5);border-radius:14px;padding:10px 14px;color:var(--amber);font-size:13px}
+.fm{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.fm label{display:block;font-size:12px;color:var(--mut);margin-bottom:3px}
+.fm input,.fm select{width:100%;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:#0a1729;color:var(--tx);font:inherit;font-size:15px;color-scheme:dark}
+.btn{margin-top:12px;width:100%;padding:11px;border-radius:12px;border:0;font:inherit;font-weight:900;color:#04121f;background:var(--cyan);cursor:pointer}
+.fdel{flex:none;background:none;border:0;color:var(--dim);font-size:22px;line-height:1;padding:4px 8px;cursor:pointer}
 ul{margin:6px 0 0;padding-left:18px}li{margin:4px 0}
 </style>
 </head>
@@ -46,6 +51,22 @@ ul{margin:6px 0 0;padding-left:18px}li{margin:4px 0}
   <div><div class="sub">ROBUST · ISA</div><h1>ISA 계좌 신호</h1>
   <div class="m" style="margin-top:4px">V20 신호는 그대로, 종목만 TIGER 1배·2배로 바꾼 B 규칙</div></div>
   <div id="today"></div>
+  <div class="card"><h2>체결 기록 (ISA)</h2>
+    <p class="m" style="margin:0">실제로 체결된 가격과 수량을 적어 두세요. 이 휴대폰 안에만 저장됩니다. 가정가(그날 시초가·종가)를 적으면 슬리피지도 계산합니다.</p>
+    <div id="fsum" style="margin-top:10px"></div><div id="flist"></div>
+    <h2 style="margin:16px 0 0">체결 입력</h2>
+    <div class="fm">
+      <div><label for="x_d">날짜</label><input type="date" id="x_d"></div>
+      <div><label for="x_a">종목</label><select id="x_a"><option value="TIGER1X">TIGER 나스닥100 (1배)</option><option value="TIGER2X">TIGER 나스닥100레버리지 (2배)</option></select></div>
+      <div><label for="x_s">구분</label><select id="x_s"><option>매수</option><option>매도</option></select></div>
+      <div><label for="x_k">가정가 기준</label><select id="x_k"><option>시초가</option><option>종가</option></select></div>
+      <div><label for="x_p">체결가 (원)</label><input type="number" id="x_p" inputmode="decimal" step="1" min="0"></div>
+      <div><label for="x_q">수량 (주)</label><input type="number" id="x_q" inputmode="numeric" step="1" min="1"></div>
+      <div><label for="x_r">가정가 (원, 선택)</label><input type="number" id="x_r" inputmode="decimal" step="1" min="0"></div>
+      <div><label for="x_f">수수료 (원, 선택)</label><input type="number" id="x_f" inputmode="decimal" step="1" min="0"></div>
+    </div>
+    <p class="m" id="x_h" style="margin:8px 0 0"></p>
+    <button class="btn" id="x_add">기록 추가</button></div>
   <div class="card"><h2>종목 대응 (B 규칙)</h2>
     <table><tr><th>V20 신호</th><th>ISA에서 보유</th></tr>
     <tr><td>현금</td><td>현금</td></tr>
@@ -67,6 +88,39 @@ ul{margin:6px 0 0;padding-left:18px}li{margin:4px 0}
     <li>한국 휴장일은 반영하지 않습니다. 실행일은 한국 다음 영업일 시초가 기준입니다.</li></ul></div>
   <div class="warn">참고용 신호입니다. 과거 성과는 미래를 보장하지 않으며 투자 판단과 책임은 본인에게 있습니다.</div>
 </div>
+<script>
+(()=>{
+const $=id=>document.getElementById(id),KEY='v20.isa.fills';
+const NMS={TIGER1X:'TIGER 나스닥100 (1배)',TIGER2X:'TIGER 레버리지 (2배)'},CO={TIGER1X:'var(--cyan)',TIGER2X:'var(--green)'};
+const ld=()=>{try{const a=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(a)?a:[]}catch(_){return[]}};
+const sv=a=>{try{localStorage.setItem(KEY,JSON.stringify(a));return true}catch(_){return false}};
+const W=n=>Math.round(n).toLocaleString('ko-KR')+'원';
+const sg=v=>v>=0?'p':'n',sp=v=>(v>=0?'+':'')+(v*100).toFixed(2)+'%';
+const slip=f=>f.ref>0?(f.side==='매수'?f.ref/f.px-1:f.px/f.ref-1):null;
+const today=()=>new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
+function render(){
+  const a=ld().slice().sort((x,y)=>x.date===y.date?x.id-y.id:(x.date<y.date?-1:1));
+  const pos={TIGER1X:{n:0,c:0,r:0},TIGER2X:{n:0,c:0,r:0}};let sa=0,sv_=0,sn=0,fee=0;
+  for(const f of a){const P=pos[f.a],fe=f.fee||0;fee+=fe;
+    if(f.side==='매수'){P.c+=f.px*f.qty+fe;P.n+=f.qty}
+    else{const q=Math.min(f.qty,P.n),avg=P.n>0?P.c/P.n:0;P.r+=f.px*q-fe-avg*q;P.c-=avg*q;P.n-=q}
+    const s=slip(f);if(s!=null){sa+=s*f.px*f.qty;sv_+=f.px*f.qty;sn++}}
+  let h='';
+  const rows=['TIGER1X','TIGER2X'].filter(k=>pos[k].n>0||pos[k].r!==0||a.some(f=>f.a===k));
+  if(rows.length)h+='<table><tr><th>종목</th><th>보유</th><th>평단</th><th>실현손익</th></tr>'+rows.map(k=>{const P=pos[k];return `<tr><td style="color:${CO[k]};font-weight:700">${k==='TIGER1X'?'1배':'2배'}</td><td class="num">${P.n.toLocaleString()}주</td><td class="num">${P.n>0?W(P.c/P.n):'-'}</td><td class="num ${sg(P.r)}">${P.r>=0?'+':'−'}${W(Math.abs(P.r))}</td></tr>`}).join('')+'</table>';
+  h+=`<p class="m num" style="margin:8px 0 0">${a.length}건`+(sn?` · 슬리피지 평균 <b class="${sg(sa/sv_)}">${sp(sa/sv_)}</b> · 누적 <b class="${sg(sa)}">${sa>=0?'+':'−'}${W(Math.abs(sa))}</b>`:'')+(fee?` · 수수료 합 ${W(fee)}`:'')+'</p>';
+  $('fsum').innerHTML=a.length?h:'<p class="m" style="margin:0">아직 기록이 없습니다.</p>';
+  $('flist').innerHTML=a.slice().reverse().map(f=>{const s=slip(f);return `<div class="ord"><span class="tag ${f.side==='매수'?'b':'s'}">${f.side}</span><span class="n" style="color:${CO[f.a]}">${NMS[f.a]}<small>${f.date}${f.ref>0?` · ${f.kind} 기준 ${W(f.ref)}`:''}</small></span><span class="num" style="text-align:right">${W(f.px)}<small>${f.qty.toLocaleString()}주${s!=null?` · <span class="${sg(s)}">${sp(s)}</span>`:''}</small></span><button class="fdel" data-d="${f.id}" aria-label="삭제">×</button></div>`}).join('');
+  document.querySelectorAll('.fdel').forEach(b=>b.onclick=()=>{sv(ld().filter(f=>String(f.id)!==b.dataset.d));render()});
+}
+$('x_d').value=today();
+$('x_add').onclick=()=>{const n=id=>parseFloat($(id).value),f={id:Date.now(),date:$('x_d').value,a:$('x_a').value,side:$('x_s').value,kind:$('x_k').value,ref:n('x_r')||0,px:n('x_p'),qty:Math.floor(n('x_q')),fee:n('x_f')||0};
+  if(!f.date||!(f.px>0)||!(f.qty>0)){$('x_h').textContent='날짜·체결가·수량을 입력하세요.';return}
+  if(!sv(ld().concat([f]))){$('x_h').textContent='저장하지 못했습니다(브라우저 저장소 차단).';return}
+  ['x_p','x_q','x_r','x_f'].forEach(i=>$(i).value='');$('x_h').textContent='기록했습니다.';render()};
+render();
+})();
+</script>
 <script>
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));

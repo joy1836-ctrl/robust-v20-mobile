@@ -14,7 +14,7 @@ Usage:
 Output: signal.json (read by the mobile app and by send_telegram.py)
 """
 from __future__ import annotations
-import argparse, hashlib, json, sys
+import argparse, dataclasses, hashlib, json, sys
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -283,6 +283,15 @@ def build_signal(data, cfg, meta, integrity, cost_bps=8.0, synthetic=False, fx=N
     n = len(data["QQQ"])
     i = n - 1
     prev, tgt = int(ex[i]), int(ex[i + 1])
+    # V20 Shadow: execution-only overlay. Re-run the frozen config with the overlay off to see
+    # the underlying target; Shadow is active when it kept TQQQ instead of stepping to QLD.
+    shadow_mode = str(getattr(cfg, "shadow_rescue_mode", "off"))
+    if shadow_mode != "off":
+        _, ex_off, _ = run_full(data, dataclasses.replace(cfg, shadow_rescue_mode="off"), cost_bps)
+        und = int(ex_off[i + 1])
+    else:
+        und = tgt
+    shadow_active = bool(shadow_mode != "off" and prev == 3 and und == 2 and tgt == 3)
     g = lambda k: float(f[k][i])
     q = g("QQQ_CLOSE")
     sma, roc, vol, dd = g("QQQ_SMA180"), g("QQQ_ROC120"), g("QQQ_VOL40"), g("QQQ_DD252")
@@ -367,6 +376,7 @@ def build_signal(data, cfg, meta, integrity, cost_bps=8.0, synthetic=False, fx=N
             "entry_gate_pass": bool(gate), "crash": bool(crash), "fast_reentry_ready": fast_base,
         },
         "history": [{"date": idx[j].strftime("%Y-%m-%d"), "state": int(ex[j])} for j in range(max(0, n - 40), n)],
+        "shadow": {"mode": shadow_mode, "active": shadow_active, "underlying_state": und, "target_state": tgt, "prev_state": prev},
         "isa": isa_block(prev, tgt, asof, [{"date": idx[j].strftime("%Y-%m-%d"), "state": int(ex[j])} for j in range(max(0, n - 40), n)]),
     }
 

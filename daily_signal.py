@@ -446,6 +446,14 @@ def main():
             print("[백테스트] 갱신:", data["QQQ"].index[-1].date(), file=sys.stderr)
         except Exception as e:
             print(f"[백테스트] 갱신 실패(무시): {e}", file=sys.stderr)
+    if not a.self_test:   # ISA 성과표(2026년 이후 줄·연평균) 갱신 — 실패해도 정식 신호에는 영향 없음
+        try:
+            import isa_perf
+            _, ex_all, _ = run_full(data, cfg, a.cost_bps)
+            r = isa_perf.update(Path(a.out).with_name("isa_perf.json"), data["QQQ"].index, ex_all)
+            print("[ISA성과] 갱신:", r["asof"], r["source"], file=sys.stderr)
+        except Exception as e:
+            print(f"[ISA성과] 갱신 실패(무시): {e}", file=sys.stderr)
     if not (integ["engine_ok"] and integ["config_ok"]):
         print("[WARN] engine/config SHA256 mismatch vs frozen config", file=sys.stderr)
 

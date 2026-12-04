@@ -1,6 +1,8 @@
 name: daily-signal
 on:
   schedule:
+    - cron: "40 20 * * 1-5"   # 서머타임 마감(20:00Z)+40분
+    - cron: "10 22 * * 1-5"   # 예비(앞 실행이 밀리거나 빠졌을 때)
     - cron: "40 21 * * 1-5"   # 월~금 21:40 UTC = 한국 화~토 06:40 (미국장 마감 직후, 한국 시초 09:00 전에 ISA 신호 갱신. 서머타임이면 마감이 05:00이라 더 여유)
   workflow_dispatch: {}        # 수동 실행 버튼
 permissions:
@@ -19,13 +21,19 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - name: Generate signal (fresh data required, up to 6 tries)
+        id: gen
         run: |
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            python daily_signal.py --wait-close-only; rc=$?
+            if [ $rc -eq 10 ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; exit 0; fi
+          fi
           for i in 1 2 3 4 5 6; do
             python daily_signal.py --out docs/signal.json && exit 0
             echo "retry $i (wait 5 min for fresh market data)"; sleep 300
           done
           exit 1
       - name: Commit signal
+        if: steps.gen.outputs.skip != '1'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -35,12 +43,21 @@ jobs:
           git pull --rebase origin "${GITHUB_REF_NAME}" || true
           git push
       - name: Telegram
+        if: steps.gen.outputs.skip != '1'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           ACCOUNT_JSON: ${{ secrets.ACCOUNT_JSON }}
           APP_URL: ${{ vars.APP_URL }}
-        run: python send_telegram.py
+        run: |
+          ASOF=$(python -c "import json;print(json.load(open('docs/signal.json'))['asof_close'])")
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && [ "$(cat tg_sent.txt 2>/dev/null)" = "$ASOF" ]; then
+            echo "이미 $ASOF 신호를 보냈습니다. 중복 전송 생략"; exit 0
+          fi
+          python send_telegram.py
+          echo "$ASOF" > tg_sent.txt
+          git add tg_sent.txt
+          git diff --cached --quiet || { git commit -m "telegram sent $ASOF" && git pull --rebase origin "${GITHUB_REF_NAME}" && git push; } || true
       - name: Notice when signal could not be made
         if: failure()
         continue-on-error: true

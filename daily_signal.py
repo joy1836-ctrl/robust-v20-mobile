@@ -77,6 +77,25 @@ def expected_last_session(now_utc=None, buffer_min=30):
     return d
 
 
+def wait_for_close(buffer_min=35, max_wait_min=40):
+    """예약 실행이 미국장 마감 전에 시작돼도 마감+buffer까지 기다린다. 너무 이르면(>max_wait) 건너뛰라는 코드 10을 낸다."""
+    import time
+    now = datetime.now(timezone.utc).astimezone(NY)
+    d = now.date()
+    if not (d.weekday() < 5 and d not in nyse_holidays(d.year)):
+        return 0
+    ready = datetime(d.year, d.month, d.day, 16, 0, tzinfo=NY) + timedelta(minutes=buffer_min)
+    secs = (ready - now).total_seconds()
+    if secs <= 0:
+        return 0
+    if secs > max_wait_min * 60:
+        print(f"[대기] 마감+{buffer_min}분까지 {secs/60:.0f}분 남아 이번 실행은 건너뜁니다.", file=sys.stderr)
+        return 10
+    print(f"[대기] 마감+{buffer_min}분까지 {secs/60:.0f}분 기다립니다.", file=sys.stderr)
+    time.sleep(secs + 5)
+    return 0
+
+
 # ---------------- integrity / engine ----------------
 def sha256_file(p: Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest()
@@ -410,8 +429,11 @@ def main():
     ap.add_argument("--config", default=str(HERE / "v20_frozen_config.json"))
     ap.add_argument("--out", default="signal.json")
     ap.add_argument("--cost-bps", type=float, default=8.0)
+    ap.add_argument("--wait-close-only", action="store_true", help="마감+35분까지 기다린 뒤 종료(너무 이르면 코드 10)")
     ap.add_argument("--no-stale-check", action="store_true", help="시세 신선도 검사 생략 (테스트용)")
     a = ap.parse_args()
+    if a.wait_close_only:
+        sys.exit(wait_for_close())
     cfg, meta, integ = load_frozen(Path(a.config))
     data = E.load_data(a.data_dir, a.period, a.self_test)
     live = None   # 장중 미완성 봉이 붙어 있으면 참고용 장중 신호에 쓴다

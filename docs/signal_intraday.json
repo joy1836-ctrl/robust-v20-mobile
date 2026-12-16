@@ -1,0 +1,43 @@
+{
+  "asof_close": "2026-12-16",
+  "next_exec_date": "2026-12-17",
+  "prev_asset": "CASH",
+  "target_asset": "CASH",
+  "signal": "HOLD",
+  "guide": {
+    "status": "현금 유지",
+    "assets": {
+      "QQQ": "보유 시 매도 (현금 전환)",
+      "QLD": "보유 시 매도 (현금 전환)",
+      "TQQQ": "보유 시 매도 (현금 전환)"
+    },
+    "note": "",
+    "fresh": false,
+    "gate_closed": true
+  },
+  "closes": {
+    "QQQ": 634.4299926757812,
+    "QLD": 67.77790069580078,
+    "TQQQ": 44.540000915527344
+  },
+  "indicators": {
+    "core_score": 0,
+    "trend_pass": false,
+    "mom_pass": false,
+    "vol_pass": false,
+    "sma180": 696.2893897162544,
+    "roc120": -0.10109970316273298,
+    "roc5": -0.02946352199619484,
+    "vol40": 0.3792023348836436,
+    "dd252": -0.16485004461979735,
+    "rsi14": 42.4512475969677,
+    "mfi14": 44.63538084644937,
+    "atr_pct14": 0.026475064681290236,
+    "entry_gate_pass": false,
+    "crash": true,
+    "fast_reentry_ready": false
+  },
+  "intraday": true,
+  "generated_utc": "2026-12-16T14:37:38Z",
+  "note": "장중 현재가를 오늘 종가라고 가정한 참고용 신호입니다. 마감 때 달라질 수 있습니다."
+}

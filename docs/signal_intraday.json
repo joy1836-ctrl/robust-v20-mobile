@@ -1,0 +1,43 @@
+{
+  "asof_close": "2026-12-17",
+  "next_exec_date": "2026-12-18",
+  "prev_asset": "CASH",
+  "target_asset": "TQQQ",
+  "signal": "REENTER",
+  "guide": {
+    "status": "신규 매수",
+    "assets": {
+      "QQQ": "보유 시 매도 → TQQQ 전환",
+      "QLD": "보유 시 매도 → TQQQ 전환",
+      "TQQQ": "TQQQ 매수"
+    },
+    "note": "",
+    "fresh": true,
+    "gate_closed": false
+  },
+  "closes": {
+    "QQQ": 664.77001953125,
+    "QLD": 74.25830078125,
+    "TQQQ": 50.9650993347168
+  },
+  "indicators": {
+    "core_score": 0,
+    "trend_pass": false,
+    "mom_pass": false,
+    "vol_pass": false,
+    "sma180": 696.7683841281467,
+    "roc120": -0.08095416260160126,
+    "roc5": 0.050853691411409496,
+    "vol40": 0.3949002025975244,
+    "dd252": -0.1249110878127413,
+    "rsi14": 52.58480872559069,
+    "mfi14": 47.97188044379583,
+    "atr_pct14": 0.02682833923985318,
+    "entry_gate_pass": true,
+    "crash": false,
+    "fast_reentry_ready": true
+  },
+  "intraday": true,
+  "generated_utc": "2026-12-17T18:06:21Z",
+  "note": "장중 현재가를 오늘 종가라고 가정한 참고용 신호입니다. 마감 때 달라질 수 있습니다."
+}

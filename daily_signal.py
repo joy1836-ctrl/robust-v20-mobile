@@ -77,6 +77,19 @@ def expected_last_session(now_utc=None, buffer_min=30):
     return d
 
 
+def missing_sessions(index, lookback=260):
+    """최근 lookback 거래일 중 시세에 빠진 NYSE 거래일 목록. 중간에 하루라도 비면 지표가 어긋난다."""
+    have = {x.date() for x in index}
+    d, seen, miss = index[-1].date(), 0, []
+    while seen < lookback:
+        if d.weekday() < 5 and d not in nyse_holidays(d.year):
+            seen += 1
+            if d not in have:
+                miss.append(d)
+        d -= timedelta(days=1)
+    return sorted(miss)
+
+
 def wait_for_close(buffer_min=35, max_wait_min=40):
     """예약 실행이 미국장 마감 전에 시작돼도 마감+buffer까지 기다린다. 너무 이르면(>max_wait) 건너뛰라는 코드 10을 낸다."""
     import time
@@ -447,6 +460,10 @@ def main():
             last = data["QQQ"].index[-1].date()
         if last < need:
             print(f"[STALE] 시세가 오래됨: 필요한 마감일 {need}, 받은 마지막 날짜 {last}. 오래된 데이터로 신호를 만들지 않습니다.", file=sys.stderr)
+            sys.exit(3)
+        miss = missing_sessions(data["QQQ"].index)
+        if miss:
+            print(f"[GAP] 시세에 빠진 거래일: {', '.join(map(str, miss[-5:]))}. 불완전한 데이터로 신호를 만들지 않습니다.", file=sys.stderr)
             sys.exit(3)
     sig = build_signal(data, cfg, meta, integ, a.cost_bps, synthetic=a.self_test,
                        fx=None if (a.self_test or a.data_dir) else fetch_fx())

@@ -225,6 +225,15 @@ def build_report(idx, ex_full, v_nav, t_close, cost, label_extra="", krw=None):
                 x = rows.get(r["y"])
                 if x: r.update({k: float(v) for k, v in x.items()})
             krw_sum["fx_asof"] = idx[n - 1].strftime("%Y-%m-%d")
+            # TQQQ 단순 보유(원화): 팔지 않으므로 연도별에는 세금이 없고, 복리 평균만 마지막 날 전량 매도 후 양도세를 낸 값.
+            kx = np.asarray(krw["fx"], float)[s:n]
+            tv = t_eq * kx / kx[0] * 1e8
+            prev = 1e8
+            for r in cal:
+                v = tv[[i for i, x in enumerate(d) if x.year == r["y"]][-1]]
+                r["tkt"] = float(v / prev - 1.0); prev = v
+            tax = TAX_RATE * max(0.0, float(tv[-1]) - 1e8 - TAX_DED)
+            krw_sum["t_cagr_post"] = float(((tv[-1] - tax) / 1e8) ** (1 / yrs) - 1)
         # 달러 기준 세후: 환율을 1로 두고, 시작 환율로 원금(1억 원)과 공제(250만 원)를 달러로 바꿔 쓴다.
         f0 = float(krw["fx"][s])
         ru = krw_tax_years(idx, np.asarray(ex_full)[:n], krw["O"], krw["C"], np.ones(n), s, krw["cost"], cap=1e8 / f0, ded=TAX_DED / f0)

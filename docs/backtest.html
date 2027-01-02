@@ -384,9 +384,9 @@ function renderYear(){
       $('krwTbl').innerHTML='<tr><th>연도</th><th>달러 수익률</th><th>달러·세후<br><span style="font-weight:400;font-size:11px">양도세 포함</span></th></tr>'+
         D.cal.filter(r=>r.ut!=null).map(r=>{const last=r.y===+D.end.slice(0,4);return `<tr><td>${r.y}${last?'<small>(예상)</small>':''}</td><td class="${cls(r.r)}">${spct(r.r)}</td><td class="${cls(r.ut)}">${spct(r.ut)}</td></tr>`}).join('')+
         `<tr style="font-weight:800;background:rgba(34,211,238,.10)"><td>연평균<br><span style="font-weight:500;font-size:11.5px">복리(CAGR)</span></td><td class="${cls(D.full.CAGR.r)}">${spct(D.full.CAGR.r)}</td><td class="${cls(K.usd.cagr_post)}">${spct(K.usd.cagr_post)}</td></tr>`;
-      $('krwNote').textContent='달러 = 위 표와 같은 V20 수익률. 달러·세후 = 환율은 반영하지 않고 해외주식 양도세 22%(연 250만 원 공제를 시작일 환율로 달러 환산, 1억 원 투자 기준)를 낸 뒤의 수익률입니다. 세금은 다음 해 4월 30일에 보유분 일부를 팔아 납부한다고 보고(TAX_RESERVE_V2), 납부한 해 수익률에서 차감됩니다. 아직 안 낸 세금은 마지막 날에 낸 것으로 계산한 예상치입니다. 슬리피지·배당세는 반영하지 않았습니다. 실제 신고는 증권사 양도세 서비스나 세무 전문가와 확인하세요.'}
+      $('krwNote').textContent='달러 = 위 표와 같은 V20 수익률. 달러·세후 = 환율은 반영하지 않고 해외주식 양도세 22%(연 250만 원 공제를 시작일 환율로 달러 환산, 1억 원 투자 기준)를 낸 뒤의 수익률입니다. 세금은 다음 해 4월 30일에 보유분 일부를 팔아 납부한다고 보고(TAX_RESERVE_V2), 납부한 해 수익률에서 차감됩니다. 납부일(다음 해 4월 30일)이 아직 안 온 세금은 빼지 않습니다. 슬리피지·배당세는 반영하지 않았습니다. 실제 신고는 증권사 양도세 서비스나 세무 전문가와 확인하세요.'}
     else card.hidden=true}
-  $('calNote2').textContent='평균은 거래일 240일 이상인 온전한 연도만 단순 산술평균한 값입니다(연도별 수익률의 평균, 낙폭 열은 연중 최대낙폭의 평균). 연평균 수익률(CAGR)은 전체 기간을 복리로 환산한 값이고, 마지막 열의 낙폭은 전체 기간 최대낙폭입니다.'+(KT?' 세후(원화) 열은 환율을 반영한 값입니다. ROBUST는 양도세 22%를 다음 해 4월 30일에 납부합니다. TQQQ는 계속 보유하므로 연도별에는 세금이 없고, 복리 연평균만 마지막 날 전량 매도 후 세금을 낸 값입니다. 초과 열은 달러 세전 비교입니다.':'');
+  $('calNote2').textContent='평균은 거래일 240일 이상인 온전한 연도만 단순 산술평균한 값입니다(연도별 수익률의 평균, 낙폭 열은 연중 최대낙폭의 평균). 연평균 수익률(CAGR)은 전체 기간을 복리로 환산한 값이고, 마지막 열의 낙폭은 전체 기간 최대낙폭입니다.'+(KT?' 세후(원화) 열은 환율을 반영한 값입니다. ROBUST는 양도세 22%를 다음 해 4월 30일에 납부합니다. 납부일이 아직 안 온 세금은 빼지 않습니다. TQQQ는 계속 보유하므로 세금이 없습니다.'+(D.krw&&D.krw.t_cagr_liq!=null?' 전량 매도해 세금을 내면 TQQQ 복리 연평균은 '+spct(D.krw.t_cagr_liq)+'입니다.':'')+' 초과 열은 달러 세전 비교입니다.':'');
 }
 
 /* ---------- signal & order plan ---------- */

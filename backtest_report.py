@@ -50,7 +50,7 @@ def apr_tax_days(idx, s0, n):
 
 def krw_tax_years(idx, ex, O, C, fx, s0, cost, cap=1e8, ded=None):
     """V20을 원화로 환산하고 해외주식 양도세(22%, 연 250만 공제, 연말 납부)를 반영한 연도별 결과.
-    매도 시 취득원가 대비 이익을 실현으로 보고(갈아타기 매수는 종가, 현금 매수는 시가). 납부는 다음 해 4월 30일 일부 매도, 아직 안 낸 세금은 마지막 날에 정산(예상)."""
+    매도 시 취득원가 대비 이익을 실현으로 보고(갈아타기 매수는 종가, 현금 매수는 시가). 납부는 다음 해 4월 30일 일부 매도, 납부일이 아직 안 온 세금은 빼지 않는다."""
     n = len(idx)
     ded = TAX_DED if ded is None else ded
     if not np.all(np.isfinite(fx[s0:n])):
@@ -82,7 +82,6 @@ def krw_tax_years(idx, ex, O, C, fx, s0, cost, cap=1e8, ded=None):
                 if int(ex[i]) != 0: gains += f * (val - basis)
                 eu *= (1 - f); basis *= (1 - f); due = 0.0
         t = TAX_RATE * max(0.0, gains - ded) if tax else 0.0
-        if tax: eu -= (t + due) / fx[n - 1]              # 아직 안 낸 세금은 지금 정산한 것으로 가정(예상)
         ye[yr] = eu * fx[n - 1]; taxes[yr] = t
         return ye, taxes
 
@@ -223,7 +222,7 @@ def build_report(idx, ex_full, v_nav, t_close, cost, label_extra="", krw=None):
                 x = rows.get(r["y"])
                 if x: r.update({k: float(v) for k, v in x.items()})
             krw_sum["fx_asof"] = idx[n - 1].strftime("%Y-%m-%d")
-            # TQQQ 단순 보유(원화): 팔지 않으므로 연도별에는 세금이 없고, 복리 평균만 마지막 날 전량 매도 후 양도세를 낸 값.
+            # TQQQ 단순 보유(원화): 팔지 않으므로 세금이 없다. t_cagr_liq 는 마지막 날 전량 매도해 양도세를 냈다고 본 참고값.
             kx = np.asarray(krw["fx"], float)[s:n]
             tv = t_eq * kx / kx[0] * 1e8
             prev = 1e8
@@ -231,7 +230,8 @@ def build_report(idx, ex_full, v_nav, t_close, cost, label_extra="", krw=None):
                 v = tv[[i for i, x in enumerate(d) if x.year == r["y"]][-1]]
                 r["tkt"] = float(v / prev - 1.0); prev = v
             tax = TAX_RATE * max(0.0, float(tv[-1]) - 1e8 - TAX_DED)
-            krw_sum["t_cagr_post"] = float(((tv[-1] - tax) / 1e8) ** (1 / yrs) - 1)
+            krw_sum["t_cagr_post"] = float((tv[-1] / 1e8) ** (1 / yrs) - 1)
+            krw_sum["t_cagr_liq"] = float(((tv[-1] - tax) / 1e8) ** (1 / yrs) - 1)
         # 달러 기준 세후: 환율을 1로 두고, 시작 환율로 원금(1억 원)과 공제(250만 원)를 달러로 바꿔 쓴다.
         f0 = float(krw["fx"][s])
         ru = krw_tax_years(idx, np.asarray(ex_full)[:n], krw["O"], krw["C"], np.ones(n), s, krw["cost"], cap=1e8 / f0, ded=TAX_DED / f0)

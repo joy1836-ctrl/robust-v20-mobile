@@ -214,6 +214,22 @@ def v20_pulse(sr, n, dates, ex, f, window=252, tail=60, cost_bps=8.0):
             "dates": [d.strftime("%Y-%m-%d") for d in ds[-tail:]], "kind": "index"}
 
 
+def v20_krw_main(nk, dates, s0, window=252, tail=60):
+    """V20 카드의 대표 지수를 원화 세후(기준일=10)로 바꾼다. 달러·세전 값은 close_usd 로 남긴다."""
+    ds = list(dates)[s0:]
+    c = np.asarray(nk, float)[s0:] / nk[s0] * V20_BASE
+    yr = ds[-1].year
+    prev = [k for k, d in enumerate(ds) if d.year < yr]
+    k = int(np.argmax(c))
+    w = c[-(window + 1):]
+    out = {"basis": "krw_tax", "close": round(float(c[-1]), 3), "chg": float(c[-1] / c[-2] - 1), "dd252": float(c[-1] / w.max() - 1),
+           "dd_all": float(c[-1] / c[k] - 1), "peak_date": ds[k].strftime("%Y-%m-%d"), "days_since_peak": int(len(c) - 1 - k),
+           "since": ds[0].strftime("%Y-%m-%d"), "ytd": float(c[-1] / c[prev[-1]] - 1) if prev else None, "ytd_year": yr,
+           "series": [round(float(x), 3) for x in c[-tail:]], "dates": [d.strftime("%Y-%m-%d") for d in ds[-tail:]]}
+    out.update(ytd_mdd(c, ds) or {})
+    return out
+
+
 def classify(prev: int, tgt: int) -> str:
     if tgt == prev:
         return "HOLD"
@@ -343,6 +359,8 @@ def build_signal(data, cfg, meta, integrity, cost_bps=8.0, synthetic=False, fx=N
     closes = {a: pulse[a]["close"] for a in pulse}
     pulse["V20"] = v20_pulse(sr, n, data["QQQ"].index, ex, f, cost_bps=cost_bps)
     v = pulse["V20"]
+    v["close_usd"] = v["close"]   # 달러·세전 지수
+    nk_idx = None   # 원화 세후 일별 가치(차트 이력에도 사용)
     try:   # 세후 지수: 양도세 22%·연 250만 원 공제, 세금은 다음 해 4/30 일부 매도한 날에만 차감(미리 빼지 않음), 1억 원 투자 가정(달러 기준)
         import backtest_report as BR
         s0 = chart_start(idx[:n])
@@ -364,9 +382,11 @@ def build_signal(data, cfg, meta, integrity, cost_bps=8.0, synthetic=False, fx=N
             v["close_krw"] = float(n0k[n - 1] / n0k[s0] * V20_BASE)
             if pk:
                 v["ytd_tax_krw"] = float(nk[n - 1] / nk[pk[-1]] - 1.0)
+            nk_idx = nk
+            v.update(v20_krw_main(nk, idx[:n], s0))
     except Exception as e:
         print(f"[세후지수] 계산 실패(무시): {e}", file=sys.stderr)
-    if fx and fx.get("ytd_base") and v.get("ytd") is not None:   # 원화 기준 = (1+달러수익률) × 환율변화 − 1
+    if v.get("basis") is None and fx and fx.get("ytd_base") and v.get("ytd") is not None:   # 원화 기준 = (1+달러수익률) × 환율변화 − 1
         v["ytd_krw"] = float((1.0 + v["ytd"]) * (fx["usdkrw"] / fx["ytd_base"]) - 1.0)
     c0 = chart_start(idx[:n])                  # 기준일 이후 이력. 차트용 장기 이력은 signal.json이 아니라 history.json에 따로 저장
     vnav = v20_nav(sr, n, ex, f, cost_bps)
@@ -374,6 +394,8 @@ def build_signal(data, cfg, meta, integrity, cost_bps=8.0, synthetic=False, fx=N
     for a in ("QQQ", "QLD", "TQQQ"):
         chart[a] = [round(float(x), 2) for x in np.asarray(f[f"{a}_CLOSE"], dtype=float)[:n][c0:]]
     chart["V20"] = [round(float(x), 3) for x in v20_scaled(vnav, idx[:n])[c0:]]
+    if nk_idx is not None:   # V20 지수 이력도 원화 세후(기준일=10)
+        chart["V20"] = [round(float(x), 3) for x in nk_idx[c0:n] / nk_idx[c0] * V20_BASE]
     chart["open"] = {a: [round(float(x), 2) for x in np.asarray(f[f"{a}_OPEN"], dtype=float)[:n][c0:]] for a in ("QQQ", "QLD", "TQQQ")}   # 체결 기록의 시초가 가정가용
     return {
         "strategy": meta["strategy_name"], "freeze_date": meta["freeze_date"],
